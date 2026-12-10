@@ -139,8 +139,8 @@ def load_cust2() -> pd.DataFrame:
 
 
 CUSTOMERS = [
-    Customer("cust1", "Customer 1", load_cust1),
-    Customer("cust2", "Customer 2", load_cust2),
+    Customer("cust1", "Company 1", load_cust1),
+    Customer("cust2", "Company 2", load_cust2),
 ]
 
 
@@ -444,7 +444,7 @@ def global_surfaces(db: pd.DataFrame, threshold_log: float) -> dict:
     return out
 
 
-UNDER_COLOR = "#d95f0e"   # forcing increases (R < 0): dark orange
+UNDER_COLOR = "#fdae61"   # forcing increases (R < 0): orange (Spectral)
 
 
 def contour_figure(surfaces: dict):
@@ -453,7 +453,7 @@ def contour_figure(surfaces: dict):
     from scipy.ndimage import gaussian_filter
     # One sequential ramp for reductions (pale yellow at 0 through greens
     # to deep blue beyond net zero); INCREASES in forcing (backfiring
-    # swaps, R < 0) are dark orange, so pale yellow at 0 is the diverging
+    # swaps, R < 0) are orange (#fdae61), so pale yellow at 0 is the diverging
     # point and more and less warming are never the same colour (referee 2;
     # Steve, 2026-12-09: orange replaces the earlier grey).
     hex_ramp = ["#ffffd4", "#e6f598", "#abdda4", "#66c2a5", "#3288bd",
@@ -639,6 +639,7 @@ def replot():
     """--replot: redraw Fig. 4 from the saved fig4_surfaces CSV (style
     changes only; no predictions, swaps or bootstrap are rerun)."""
     df = pd.read_csv(OUT / f"fig4_surfaces{SUFFIX}.csv")
+    df["panel"] = df["panel"].str.replace("Customer", "Company")  # pre-2026-12-09 CSVs
     surfaces = {}
     for (cl, rk), g in df.groupby(["panel", "ranker"], sort=False):
         R = (g.pivot(index="threshold_pct", columns="window_h",
