@@ -444,18 +444,22 @@ def global_surfaces(db: pd.DataFrame, threshold_log: float) -> dict:
     return out
 
 
+UNDER_COLOR = "#d95f0e"   # forcing increases (R < 0): dark orange
+
+
 def contour_figure(surfaces: dict):
     """surfaces: {(cust_label, ranker): R}"""
     from matplotlib.colors import LinearSegmentedColormap
     from scipy.ndimage import gaussian_filter
     # One sequential ramp for reductions (pale yellow at 0 through greens
     # to deep blue beyond net zero); INCREASES in forcing (backfiring
-    # swaps, R < 0) are grey, a different hue, so that more and less
-    # warming are never the same colour (referee 2).
+    # swaps, R < 0) are dark orange, so pale yellow at 0 is the diverging
+    # point and more and less warming are never the same colour (referee 2;
+    # Steve, 2026-12-09: orange replaces the earlier grey).
     hex_ramp = ["#ffffd4", "#e6f598", "#abdda4", "#66c2a5", "#3288bd",
                 "#5e4fa2"]
     cmap = LinearSegmentedColormap.from_list("reduction", hex_ramp, N=256)
-    cmap.set_under("#9e9e9e")
+    cmap.set_under(UNDER_COLOR)
 
     # Display-only smoothing: the raw surfaces are step functions of
     # individual flights entering the flagged set / window, which reads
@@ -470,10 +474,10 @@ def contour_figure(surfaces: dict):
     levels = np.arange(0, top + 1, 10)
     # Discrete bin colors sampled across the FULL ramp so the top bin
     # (net cooling) is exactly the deepest blue; values below 0 (net
-    # INCREASE in forcing from backfiring swaps) get the darkest red.
+    # INCREASE in forcing from backfiring swaps) get UNDER_COLOR.
     from matplotlib.colors import ListedColormap
     bin_cmap = ListedColormap(cmap(np.linspace(0, 1, len(levels) - 1)))
-    bin_cmap.set_under("#9e9e9e")
+    bin_cmap.set_under(UNDER_COLOR)
     bin_cmap.set_over("#3b2a7a")
 
     row_labels = list(dict.fromkeys(k[0] for k in surfaces))
@@ -631,5 +635,19 @@ def main():
           f"in {time.time()-t0:.0f}s")
 
 
+def replot():
+    """--replot: redraw Fig. 4 from the saved fig4_surfaces CSV (style
+    changes only; no predictions, swaps or bootstrap are rerun)."""
+    df = pd.read_csv(OUT / f"fig4_surfaces{SUFFIX}.csv")
+    surfaces = {}
+    for (cl, rk), g in df.groupby(["panel", "ranker"], sort=False):
+        R = (g.pivot(index="threshold_pct", columns="window_h",
+                     values="reduction_pct")
+             .reindex(index=CONTOUR_THRESHOLDS, columns=CONTOUR_WINDOWS))
+        assert not R.isna().any().any(), (cl, rk)
+        surfaces[(cl, rk)] = R.to_numpy()
+    contour_figure(surfaces)
+
+
 if __name__ == "__main__":
-    main()
+    replot() if "--replot" in sys.argv else main()
