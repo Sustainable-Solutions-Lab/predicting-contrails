@@ -444,7 +444,12 @@ def global_surfaces(db: pd.DataFrame, threshold_log: float) -> dict:
     return out
 
 
-UNDER_COLOR = "#fdae61"   # forcing increases (R < 0): orange (Spectral)
+# Forcing increases (R < 0), Spectral warm end: two 10-point bins below
+# zero so the colourbar shows a warm ramp, not a single swatch (Steve,
+# 2026-12-09). NEG_COLORS run from the lowest bin up to 0.
+NEG_FLOOR = -20
+NEG_COLORS = ["#f46d43", "#fdae61"]
+UNDER_COLOR = "#d53e4f"   # only if a surface ever falls below NEG_FLOOR
 
 
 def contour_figure(surfaces: dict):
@@ -453,13 +458,12 @@ def contour_figure(surfaces: dict):
     from scipy.ndimage import gaussian_filter
     # One sequential ramp for reductions (pale yellow at 0 through greens
     # to deep blue beyond net zero); INCREASES in forcing (backfiring
-    # swaps, R < 0) are orange (#fdae61), so pale yellow at 0 is the diverging
-    # point and more and less warming are never the same colour (referee 2;
-    # Steve, 2026-12-09: orange replaces the earlier grey).
+    # swaps, R < 0) take the warm NEG_COLORS bins, so pale yellow at 0 is the
+    # diverging point and more and less warming are never the same colour
+    # (referee 2; Steve, 2026-12-09: warm bins replace the earlier grey).
     hex_ramp = ["#ffffd4", "#e6f598", "#abdda4", "#66c2a5", "#3288bd",
                 "#5e4fa2"]
     cmap = LinearSegmentedColormap.from_list("reduction", hex_ramp, N=256)
-    cmap.set_under(UNDER_COLOR)
 
     # Display-only smoothing: the raw surfaces are step functions of
     # individual flights entering the flagged set / window, which reads
@@ -471,14 +475,21 @@ def contour_figure(surfaces: dict):
     # panel, and letting it stretch the scale starves every panel of the
     # blues. Values beyond the top edge collapse into the "over" arrow.
     top = min(np.ceil(vmax / 10) * 10, 110)
-    levels = np.arange(0, top + 1, 10)
-    # Discrete bin colors sampled across the FULL ramp so the top bin
-    # (net cooling) is exactly the deepest blue; values below 0 (net
-    # INCREASE in forcing from backfiring swaps) get UNDER_COLOR.
-    from matplotlib.colors import ListedColormap
-    bin_cmap = ListedColormap(cmap(np.linspace(0, 1, len(levels) - 1)))
+    levels = np.arange(NEG_FLOOR, top + 1, 10)
+    n_pos = int(top // 10)
+    # Discrete bin colors: the warm NEG_COLORS below 0 (net INCREASE in
+    # forcing from backfiring swaps), then the positive bins sampled across
+    # the FULL ramp so the top bin (net cooling) is the deepest blue.
+    from matplotlib.colors import ListedColormap, to_hex
+    pos = [to_hex(c) for c in cmap(np.linspace(0, 1, n_pos))]
+    bin_cmap = ListedColormap(NEG_COLORS + pos)
     bin_cmap.set_under(UNDER_COLOR)
     bin_cmap.set_over("#3b2a7a")
+
+    vmin = min(R.min() for R in surfaces.values())
+    extend = {(False, False): "neither", (True, False): "min",
+              (False, True): "max", (True, True): "both"}[
+        (vmin < NEG_FLOOR, vmax > top)]
 
     row_labels = list(dict.fromkeys(k[0] for k in surfaces))
     fig, axes = plt.subplots(len(row_labels), 2,
@@ -492,7 +503,7 @@ def contour_figure(surfaces: dict):
             ax = axes[row, col]
             R = surfaces[(cl, ranker)]
             cf = ax.contourf(K, W, R, levels=levels, cmap=bin_cmap,
-                             extend="both" if vmax > top else "min")
+                             extend=extend)
             thin = [l for l in levels if not (R.max() > 100 and l == 100)]
             cl_lines = ax.contour(K, W, R, levels=thin, colors="black",
                                   linewidths=0.6, alpha=0.6)
