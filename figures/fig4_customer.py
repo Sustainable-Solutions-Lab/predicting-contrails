@@ -444,26 +444,24 @@ def global_surfaces(db: pd.DataFrame, threshold_log: float) -> dict:
     return out
 
 
-# Forcing increases (R < 0), Spectral warm end: two 10-point bins below
-# zero so the colourbar shows a warm ramp, not a single swatch (Steve,
-# 2026-12-09). NEG_COLORS run from the lowest bin up to 0.
-NEG_FLOOR = -20
-NEG_COLORS = ["#f46d43", "#fdae61"]
-UNDER_COLOR = "#d53e4f"   # only if a surface ever falls below NEG_FLOOR
+# Diverging ColorBrewer RdBu (Steve, 2026-12-10): white at 0, blues for
+# reductions, one pale-red 10-point bin for forcing increases (R < 0).
+# NEG_COLORS run from the lowest bin up to 0.
+NEG_FLOOR = -10
+NEG_COLORS = ["#f4a582"]
+UNDER_COLOR = "#d6604d"   # only if a surface ever falls below NEG_FLOOR
+POS_RAMP = ["#f7f7f7", "#d1e5f0", "#92c5de", "#4393c3", "#2166ac", "#053061"]
+OVER_COLOR = "#03203f"
 
 
 def contour_figure(surfaces: dict):
     """surfaces: {(cust_label, ranker): R}"""
     from matplotlib.colors import LinearSegmentedColormap
     from scipy.ndimage import gaussian_filter
-    # One sequential ramp for reductions (pale yellow at 0 through greens
-    # to deep blue beyond net zero); INCREASES in forcing (backfiring
-    # swaps, R < 0) take the warm NEG_COLORS bins, so pale yellow at 0 is the
-    # diverging point and more and less warming are never the same colour
-    # (referee 2; Steve, 2026-12-09: warm bins replace the earlier grey).
-    hex_ramp = ["#ffffd4", "#e6f598", "#abdda4", "#66c2a5", "#3288bd",
-                "#5e4fa2"]
-    cmap = LinearSegmentedColormap.from_list("reduction", hex_ramp, N=256)
+    # Diverging scale: white at 0, blues for reductions (deepest beyond net
+    # zero), pale reds for INCREASES in forcing (backfiring swaps, R < 0),
+    # so more and less warming are never the same colour (referee 2).
+    cmap = LinearSegmentedColormap.from_list("reduction", POS_RAMP, N=256)
 
     # Display-only smoothing: the raw surfaces are step functions of
     # individual flights entering the flagged set / window, which reads
@@ -484,7 +482,7 @@ def contour_figure(surfaces: dict):
     pos = [to_hex(c) for c in cmap(np.linspace(0, 1, n_pos))]
     bin_cmap = ListedColormap(NEG_COLORS + pos)
     bin_cmap.set_under(UNDER_COLOR)
-    bin_cmap.set_over("#3b2a7a")
+    bin_cmap.set_over(OVER_COLOR)
 
     vmin = min(R.min() for R in surfaces.values())
     extend = {(False, False): "neither", (True, False): "min",
@@ -507,7 +505,9 @@ def contour_figure(surfaces: dict):
             thin = [l for l in levels if not (R.max() > 100 and l == 100)]
             cl_lines = ax.contour(K, W, R, levels=thin, colors="black",
                                   linewidths=0.6, alpha=0.6)
-            ax.clabel(cl_lines, fmt="%.0f%%", fontsize=7.5, colors="black")
+            ax.clabel(cl_lines, fmt="%.0f%%", fontsize=7.5,
+                      colors=["white" if l >= 70 else "black"
+                              for l in cl_lines.levels])
             if R.max() > 100:
                 # beyond this line replacements are net-COOLING: the
                 # customer's residual contrail forcing goes negative
@@ -534,6 +534,7 @@ def contour_figure(surfaces: dict):
                 ax.set_ylabel("Rebooking window (±h)")
     cbar = fig.colorbar(cf, ax=axes, shrink=0.85, pad=0.02)
     cbar.set_label("Reduction in contrail-equivalent forcing (%)")
+    cbar.set_ticks([NEG_FLOOR] + list(np.arange(0, top + 1, 20)))
 
     for ext in ("png", "pdf", "eps"):
         fig.savefig(OUT / f"fig4{SUFFIX}.{ext}", dpi=200, bbox_inches="tight")
