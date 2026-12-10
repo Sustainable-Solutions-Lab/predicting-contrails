@@ -444,14 +444,16 @@ def global_surfaces(db: pd.DataFrame, threshold_log: float) -> dict:
     return out
 
 
-# Diverging ColorBrewer RdBu (Steve, 2026-12-10): white at 0, blues for
-# reductions, one pale-red 10-point bin for forcing increases (R < 0).
+# Diverging scale keyed to Fig. 3 (Steve, 2026-12-10): white at 0, RdBu
+# blues ending in the Fig. 3 perfect-foresight blue (#1f4e79) for
+# reductions, one 10-point bin in the Fig. 3 model red (#d1495b) for
+# forcing increases (R < 0).
 # NEG_COLORS run from the lowest bin up to 0.
 NEG_FLOOR = -10
-NEG_COLORS = ["#f4a582"]
-UNDER_COLOR = "#d6604d"   # only if a surface ever falls below NEG_FLOOR
-POS_RAMP = ["#f7f7f7", "#d1e5f0", "#92c5de", "#4393c3", "#2166ac", "#053061"]
-OVER_COLOR = "#03203f"
+NEG_COLORS = ["#d1495b"]
+UNDER_COLOR = "#9d3140"   # only if a surface ever falls below NEG_FLOOR
+POS_RAMP = ["#f7f7f7", "#d1e5f0", "#92c5de", "#4393c3", "#1f4e79"]
+OVER_COLOR = "#163a5a"
 
 
 def contour_figure(surfaces: dict):
