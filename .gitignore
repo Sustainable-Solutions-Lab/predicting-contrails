@@ -39,3 +39,9 @@ manuscript/
 experiments/validation/make_claude_draft.py
 *.docx
 *.doc
+
+# weather-uncertainty experiment: regenerable cache, runs and logs
+experiments/validation/met_unc_cache/
+experiments/validation/met_unc_runs/
+experiments/validation/met_unc_*.log
+experiments/validation/met_unc_sample.parquet
