@@ -104,7 +104,7 @@ year, built by `experiments/gaia2025_corpus.py` from the ingested daily files)
 and the scripts below; figure scripts take `--gaia2025` and write to
 `Plots/Working/Revision script outputs`. The figures as submitted live in
 `Plots/Revision (Nature Climate Change)` under their paper names
-(`Supplementary Figure 1 [Pycontrails].eps` and so on), copied by hand from
+(`Figure S1 [Pycontrails].eps` and so on), copied by hand from
 the script outputs; Supplementary Figs. 1 and 5 were then finished by hand in
 Illustrator, so do not overwrite them from a rerun.
 
