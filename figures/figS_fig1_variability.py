@@ -181,6 +181,7 @@ def main():
         ax_mat.tick_params(length=0)
         ax_mat.set_xlabel("Destination region")
         ax_mat.set_ylabel("Origin region")
+        ax_mat.yaxis.label.set_y(0.8)
         ax_mat.set_xlim(0, n)
         ax_mat.set_ylim(0, n)
         for sp in ax_mat.spines.values():

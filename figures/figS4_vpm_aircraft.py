@@ -32,8 +32,8 @@ OUT = Path(
     "Papers/In Review/Contrails/WS Corp contrails (w Silas)/Plots"
 )
 LEAN = ("LEAP", "GEnx")
-CONFIGS = [("base", "Without vPM activation (as in labels)", "#9E0142"),
-           ("vpm", "With vPM activation", "#3288BD")]
+CONFIGS = [("base", "Without vPM\nactivation\n(as in labels)", "#9E0142"),
+           ("vpm", "With vPM\nactivation", "#3288BD")]
 PANELS = [
     ("a", "Narrowbodies (routes < 4,000 km)", "737-800 (CFM56-7B)",
      lambda d: d < 4000,
@@ -72,8 +72,8 @@ def main() -> None:
     rng = np.random.default_rng(0)
     table = []
     with style():
-        W, L, PW, row = WIDTH, 1.75, 4.6, 0.32
-        hs = [row * len(p[4]) for p in PANELS]
+        W, L, PW = WIDTH, 1.75, 2.3
+        hs = [PW, PW]
         top, gap, bottom = 0.3, 0.95, 0.55
         H = top + sum(hs) + gap + bottom
         fig = plt.figure(figsize=(W, H))
@@ -100,7 +100,7 @@ def main() -> None:
                 if any(e in t.get_text() for e in LEAN):
                     t.set_fontweight("bold")
             ax.axvline(1, color="#999999", lw=0.6, zorder=1)
-            ax.set_xlim(0, 2.6)
+            ax.set_xlim(0, 2.75)
             ax.set_ylim(-0.6, len(labels) - 0.4)
             ax.set_xlabel(f"Contrail energy forcing relative to {ref.split(' (')[0]}")
             ax.set_title(f"{title}, n = {sub['flight_id'].nunique()}")
@@ -108,9 +108,11 @@ def main() -> None:
             # direct labels on the last lean-burn row
             yi = y[-1]
             b_, v_ = res["base"][-1], res["vpm"][-1]
-            ax.text(b_["hi"] + 0.06, yi + 0.19, "Without vPM activation (as in labels)",
-                    color=CONFIGS[0][2], va="center", fontsize=SMALL, fontweight="bold")
-            ax.text(v_["hi"] + 0.06, yi - 0.19, "With vPM activation",
+            x0 = max(b_["hi"], v_["hi"]) + 0.06
+            ax.text(x0, yi + 0.19, "Without vPM activation\n(as in labels)",
+                    color=CONFIGS[0][2], va="bottom", fontsize=SMALL, fontweight="bold",
+                    linespacing=1.0)
+            ax.text(x0, yi - 0.19, "With vPM activation",
                     color=CONFIGS[1][2], va="center", fontsize=SMALL, fontweight="bold")
         save(fig, "figS4_vpm_aircraft")
     pd.DataFrame(table).to_csv(OUT / "figS4_vpm_aircraft.csv", index=False)

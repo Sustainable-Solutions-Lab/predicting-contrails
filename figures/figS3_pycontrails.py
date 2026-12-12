@@ -116,11 +116,11 @@ from si_style import SMALL, WIDTH, save, sjd, style  # noqa: E402
 
 with style():
     import matplotlib.pyplot as plt
-    W, H = WIDTH, 6.3
-    L, PW = 1.2, 4.75
+    W, H = WIDTH, 6.25
+    L, PW = 1.2, 2.25
     fig = plt.figure(figsize=(W, H))
-    ax_a = fig.add_axes((L / W, (H - 0.3 - 1.85) / H, PW / W, 1.85 / H))
-    ax_b = fig.add_axes((L / W, 0.8 / H, PW / W, 2.6 / H))
+    ax_a = fig.add_axes((L / W, (H - 0.3 - PW) / H, PW / W, PW / H))
+    ax_b = fig.add_axes((L / W, 0.7 / H, PW / W, PW / H))
     axes = np.array([[ax_a, ax_b]])
     ax = axes[0, 0]
     # formers on a crimson ramp; the dominant no-contrail row in gray
@@ -143,14 +143,9 @@ with style():
     ax.set_yticks(range(5))
     ax.set_yticklabels(ROWS)
     ax.tick_params(length=0)
-    ax.set_xlabel("Predicted forcing (quintile)")
+    ax.set_xlabel("Predicted forcing (quintile, low to high)")
     ax.set_title("Outcome by predicted quintile")
-    ax.annotate("", xy=(0.86, -0.12), xytext=(0.72, -0.12), xycoords="axes fraction",
-                arrowprops=dict(arrowstyle="-|>", lw=1.0, color="black",
-                                mutation_scale=8), annotation_clip=False)
-    ax.text(0.875, -0.12, "Higher", transform=ax.transAxes, ha="left",
-            va="center", fontsize=SMALL)
-    ax.text(-0.03, -0.06, f"n = {len(df)}", transform=ax.transAxes, ha="right",
+    ax.text(-0.04, -0.03, f"n = {len(df)}", transform=ax.transAxes, ha="right",
             va="top", fontsize=SMALL)
     # letter outside the matrix, as on Fig. 1c
     ax.text(-0.05, 1.02, "a", transform=ax.transAxes, ha="right", va="bottom",
@@ -181,22 +176,24 @@ with style():
     fig.canvas.draw()
     p0, p1 = ax.transData.transform([(1, 1), (1000, 1000)])
     ang = np.degrees(np.arctan2(p1[1] - p0[1], p1[0] - p0[0]))
-    ax.text(150, 90, "1:1", rotation=ang, ha="center", va="top", fontsize=SMALL)
+    ax.text(0.40, 0.45, "1:1", rotation=45, ha="center", va="center", fontsize=SMALL, transform=ax.transAxes)
     ax.set_xlabel("Predicted forcing (GJ per km)")
     ax.set_ylabel("Re-simulated forcing (GJ per km)")
     ax.set_title("Forcing among contrail formers")
     for i, m in enumerate(["Jan", "Apr", "Jul", "Oct"]):
         ax.text(0.47, 0.30 - 0.065 * i, m, transform=ax.transAxes, ha="center",
                 va="top", color=colors[m], fontweight="bold", fontsize=SMALL + 0.5)
-    for x, y, t in [(0.04, 0.70, "Cooling predicted,\nwarming re-simulated"),
-                    (0.04, 0.25, "Cooling predicted,\ncooling re-simulated"),
-                    (0.96, 0.75, "Warming predicted,\nwarming re-simulated"),
-                    (0.96, 0.25, "Warming predicted,\ncooling re-simulated")]:
+    for x, y, va, t in [(0.05, 0.97, "top", "Cooling predicted,\nwarming simulated"),
+                        (0.05, 0.03, "bottom", "Cooling predicted,\ncooling simulated"),
+                        (0.95, 0.97, "top", "Warming predicted,\nwarming simulated"),
+                        (0.95, 0.03, "bottom", "Warming predicted,\ncooling simulated")]:
         ax.text(x, y, t, transform=ax.transAxes, rotation=90, ha="center",
-                va="center", fontsize=SMALL, color="#666666", linespacing=1.0)
-    ax.text(0.5, -0.17, f"Spearman ρ = {r_nz.statistic:+.2f} (n = {len(nz)}); "
+                va=va, fontsize=SMALL, color="#666666", linespacing=1.0)
+    ax.text(0.5, -0.2, f"Spearman ρ = {r_nz.statistic:+.2f} (n = {len(nz)});\n"
             f"training labels reach ρ = {r_label_nz.statistic:+.2f}",
             transform=ax.transAxes, ha="center", va="top", fontsize=SMALL)
-    sjd.letter(ax, "b", "top left")
+    ax.text(-0.05, 1.02, "b", transform=ax.transAxes, ha="right", va="bottom",
+            fontsize=1.27 * sjd.mpl.rcParams["font.size"], fontweight="bold",
+            gid="panel-letter")
     save(fig, "figS3_pycontrails", out=OUT)
 print("Q5 top-tercile share:", f"{100*share[4,4]:.0f}%", "| Q1:", f"{100*share[4,0]:.0f}%")

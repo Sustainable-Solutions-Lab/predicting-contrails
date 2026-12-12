@@ -162,7 +162,6 @@ def plot_si(res: pd.DataFrame) -> None:
             kind = panel.split()[0]
             r = r.sort_values("mean")
             y = np.arange(len(r))
-            ax.hlines(y, r["lo"], r["hi"], color="black", lw=0.8, zorder=2)
             ax.scatter(r["mean"], y, s=30, color=colors[kind], zorder=3,
                        edgecolor="black", linewidth=0.4)
             ax.set_yticks(y)

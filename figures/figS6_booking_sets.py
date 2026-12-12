@@ -92,29 +92,29 @@ def main():
         # (b) share of available reduction captured, day vs week (horizontal)
         ax = axes[0, 1]
         sub = {key: sets[sets.key == key].set_index("ranker") for key in ("day", "week")}
-        h = 0.3
+        h = 0.26
         for i, r in enumerate(ORDER):
             y0 = len(ORDER) - 1 - i
             vd = sub["day"].loc[r, "reduction_vs_mean_pct"]
             vw = sub["week"].loc[r, "reduction_vs_mean_pct"]
-            ax.barh(y0 + 0.05, vd, height=h, color=COLORS[r], edgecolor="black", lw=0.4)
-            ax.barh(y0 - h + 0.05, vw, height=h, color=PALE[r], edgecolor="black", lw=0.4)
-            ax.text(vd - 1.2, y0 + 0.05, f"{vd:.0f}", va="center", ha="right",
+            ax.barh(y0, vd, height=h, color=COLORS[r], edgecolor="black", lw=0.4)
+            ax.barh(y0 - h, vw, height=h, color=PALE[r], edgecolor="black", lw=0.4)
+            ax.text(vd - 1.2, y0, f"{vd:.0f}", va="center", ha="right",
                     fontsize=SMALL, color="white", fontweight="bold")
-            ax.text(vw - 1.2, y0 - h + 0.05, f"{vw:.0f}", va="center", ha="right",
+            ax.text(vw - 1.2, y0 - h, f"{vw:.0f}", va="center", ha="right",
                     fontsize=SMALL, fontweight="bold")
-            ax.text(0.8, y0 + h + 0.03, NAMES[r], va="bottom", ha="left", fontsize=SMALL,
+            ax.text(0.8, y0 + h / 2 + 0.02, NAMES[r], va="bottom", ha="left", fontsize=SMALL,
                     fontweight="bold", color=COLORS[r] if r != "clim" else "#b08800")
         top = len(ORDER) - 1
         vd = sub["day"].loc["model", "reduction_vs_mean_pct"]
         vw = sub["week"].loc["model", "reduction_vs_mean_pct"]
-        ax.annotate("Same day", xy=(vd, top + 0.05), xytext=(66, top + 0.3),
+        ax.annotate("Same day", xy=(vd, top), xytext=(66, top + 0.3),
                     ha="left", va="center", fontsize=SMALL + 1,
                     arrowprops=dict(color="black", relpos=(0, 0.5), **thin))
-        ax.annotate("Same week", xy=(vw, top - h + 0.05), xytext=(66, top - 0.45),
+        ax.annotate("Same week", xy=(vw, top - h), xytext=(66, top - 0.45),
                     ha="left", va="center", fontsize=SMALL + 1,
                     arrowprops=dict(color="black", relpos=(0, 0.5), **thin))
-        ax.set_ylim(-0.65, len(ORDER) - 0.05)
+        ax.set_ylim(-0.6, len(ORDER) - 0.35)
         ax.set_yticks([])
         ax.set_xlim(0, 100)
         ax.set_xlabel("Available reduction captured (%)")
