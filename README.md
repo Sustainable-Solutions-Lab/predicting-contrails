@@ -87,7 +87,7 @@ predicting-contrails/
 │   │                                  (and a diagnostic of same-route alternatives)
 │   ├── fig4_customer.py               avoidance surfaces (Fig. 4) and bars (Supplementary Fig. 6)
 │   ├── figS1_aircraft_types.py        aircraft-type counterfactual (Supplementary Fig. 4)
-│   └── figS3_pycontrails.py           independent validation (Supplementary Fig. 1)
+│   └── figS3_pycontrails.py           pycontrails cross-check (Supplementary Fig. 1)
 ├── webtool/                    feature computation and scoring for arbitrary flights,
 │                               and the asset export used by the web tool
 └── docs/data_dictionary.md     column names, paper terms, definitions, units
@@ -102,7 +102,11 @@ The revised paper retrains the same 14-feature model on the GAIA 2019–2025
 per-flight output. Everything is driven from one corpus (one parquet per
 year, built by `experiments/gaia2025_corpus.py` from the ingested daily files)
 and the scripts below; figure scripts take `--gaia2025` and write to
-`Plots/Revision (GAIA)`.
+`Plots/Working/Revision script outputs`. The figures as submitted live in
+`Plots/Revision (Nature Climate Change)` under their paper names
+(`Supplementary Figure 1 [Pycontrails].eps` and so on), copied by hand from
+the script outputs; Supplementary Figs. 1 and 5 were then finished by hand in
+Illustrator, so do not overwrite them from a rerun.
 
 ```bash
 cd experiments

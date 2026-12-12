@@ -120,7 +120,7 @@ def main() -> None:
     pd.set_option("display.width", 200)
     print(out.round(4).to_string(index=False))
     name = "engine_split_gaia2025.csv" if new else "engine_split.csv"
-    out.to_csv(SHARDS.parent / "Plots" / name, index=False)
+    out.to_csv(SHARDS.parent / "Plots" / "Working" / name, index=False)
 
 
 if __name__ == "__main__":

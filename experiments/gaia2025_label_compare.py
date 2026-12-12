@@ -9,7 +9,7 @@ Fig. 2 concentration statistics, and the change by engine combustor
 (lean-burn LEAP/GEnx vs the rest) and by aircraft type.
 
 Usage: python experiments/gaia2025_label_compare.py
-Writes Plots/gaia2025_label_compare*.csv
+Writes Plots/Working/gaia2025_label_compare*.csv
 """
 from __future__ import annotations
 

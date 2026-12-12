@@ -43,7 +43,7 @@ and worst, and whether the predicted worst is the actual worst.
 Usage:
   python experiments/booking_eval.py --setting ood [--fit-sample 5000000]
   python experiments/booking_eval.py --setting pooled
-Outputs (experiments/outputs and Plots/Revision (GAIA)):
+Outputs (experiments/outputs and Plots/Working/Revision script outputs):
   booking_capture_<setting>.csv   worst/best k% capture per ranker
   booking_sets_2025.csv           choice-set metrics (ood)
   booking_sets_by_size_2025.csv   ... by set size and haul length (ood)

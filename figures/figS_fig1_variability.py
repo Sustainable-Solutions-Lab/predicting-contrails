@@ -9,7 +9,7 @@ fig1_map.py); panel b gives the standard deviation for every region pair of
 Fig. 1c, with the number of flights behind each cell written in the CSV.
 
 Run:  python figures/figS_fig1_variability.py --gaia2025
-Outputs (Plots/Revision (GAIA)): figS_fig1_variability.{png,pdf},
+Outputs (Plots/Working/Revision script outputs): figS_fig1_variability.{png,pdf},
 figS_fig1_variability_matrix.csv
 """
 from __future__ import annotations

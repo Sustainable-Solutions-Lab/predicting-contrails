@@ -19,12 +19,16 @@ DROPBOX_PARQUETS = Path(
     "/Users/stevedavis/Library/CloudStorage/Dropbox/"
     "Papers/In Review/Contrails/WS Corp contrails (w Silas)/adjustedEFs"
 )
-# All raw generated figures go straight here (Steve's hand-polished
-# versions live in the sibling Figures/ folder; scripts stay in git).
-DROPBOX_PLOTS = Path(
+# Plots/ holds the figures as submitted, one subfolder per submission
+# ("Original Submission (Nature)", "Revision (Nature Climate Change)"),
+# named as in the sibling Figures/ folder. Scripts never write there:
+# all raw generated output goes to Plots/Working, so a rerun cannot
+# overwrite a submitted or hand-edited figure.
+PLOTS_ROOT = Path(
     "/Users/stevedavis/Library/CloudStorage/Dropbox/"
     "Papers/In Review/Contrails/WS Corp contrails (w Silas)/Plots"
 )
+DROPBOX_PLOTS = PLOTS_ROOT / "Working"
 OUT = Path(__file__).parent / "outputs"
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -211,9 +215,9 @@ def top_k_metrics(y_true_co2_km, y_pred_log, k=0.05):
 
 # ── Revision data: GAIA 2019–25 (vPM-enabled labels) ─────────────────────
 # Corpus built by gaia2025_corpus.py, one parquet per year. Figures made
-# from it go to Plots/revision so the submitted versions stay intact.
+# from it go to Plots/Working/Revision script outputs.
 CORPUS = DROPBOX_PARQUETS.parent / "GAIA2019-25/corpus"
-REVISION_PLOTS = DROPBOX_PLOTS / "Revision (GAIA)"
+REVISION_PLOTS = DROPBOX_PLOTS / "Revision script outputs"
 BASE_YEAR = 2025          # descriptive figures and web-tool percentiles
 CORPUS_YEARS = list(range(2019, 2026))
 

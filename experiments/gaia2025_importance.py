@@ -149,7 +149,7 @@ def plot(res: pd.DataFrame) -> None:
 def plot_si(res: pd.DataFrame) -> None:
     """Supplementary Fig. 4 for the revision: the retrained model alone,
     with 95% bootstrap intervals (narrower than the markers). Drawn at its
-    SI print width in house style; Plots/Revision (GAIA)/figS1_aircraft_types."""
+    SI print width in house style; Plots/Working/Revision script outputs/figS1_aircraft_types."""
     from si_style import WIDTH, save, sjd, style
     colors = {"Widebody": "#d53e4f", "Narrowbody": "#2a6f97"}
     titles = {"Widebody": "Widebody types,\nlong-haul (>5,000 km)",
@@ -199,7 +199,7 @@ def main() -> None:
     if "--plot-si" in sys.argv:
         csv = DROPBOX_PLOTS / "figS1_aircraft_types_gaia2025.csv"
         if not csv.exists():  # moved with the original-submission plots
-            csv = DROPBOX_PLOTS / "Original Submission" / csv.name
+            csv = DROPBOX_PLOTS.parent / "Original Submission (Nature)" / csv.name
         plot_si(pd.read_csv(csv))
         return
     b = joblib.load(OUT / "gaia2025_pooled.joblib")
