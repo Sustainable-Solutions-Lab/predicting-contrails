@@ -681,8 +681,9 @@ def replot_s2():
     from matplotlib.patches import FancyArrowPatch
     grid = pd.read_csv(OUT / f"figS2_avoidance_summary{SUFFIX}.csv")
     sizes = company_sizes()
-    bar_w, off = 0.13, 0.36
-    centers = {k: 1.35 + i * 1.45 for i, k in enumerate(THRESHOLDS_PCT)}
+    bar_w, off = 0.128, 0.40
+    ANY_SHADE = {"model": "#5e1a24", "oracle": "#0f2e4a"}
+    centers = {k: 1.45 + i * 1.66 for i, k in enumerate(THRESHOLDS_PCT)}
     grey = "#666666"
     with style():
         fig, axes = sjd.panels(2, 1, width=WIDTH, aspect=0.5, hgap=0.34,
@@ -691,7 +692,7 @@ def replot_s2():
             g = grid[grid.customer == cust.name]
             first = g.iloc[0]
             total = first.total_after * 100 / first.pct_remaining
-            ax.set_xlim(-0.5, centers[THRESHOLDS_PCT[-1]] + 0.75)
+            ax.set_xlim(-0.5, centers[THRESHOLDS_PCT[-1]] + 0.8)
             ax.set_ylim(0, 122)
             # original
             ax.bar([0], [100], width=0.42, color=ORIGINAL, zorder=3)
@@ -708,29 +709,28 @@ def replot_s2():
                          ("oracle", ORACLE_SHADES, "Hindsight", HINDSIGHT)]):
                     cl = centers[k] + (ri - 0.5) * 2 * off
                     sub = g[(g.ranker == ranker) & (g.threshold_pct == k)]
-                    anytime = sub[~np.isfinite(sub.window_h)].iloc[0]
-                    ax.plot([cl - 2.15 * bar_w, cl + 2.15 * bar_w],
-                            [anytime.pct_remaining] * 2, color="black", lw=1.6,
-                            zorder=6, solid_capstyle="butt")
-                    for wi, w in enumerate(WINDOWS_H):
-                        r = sub[sub.window_h == w].iloc[0]
-                        x = cl + (wi - 1.5) * bar_w
+                    for wi, w in enumerate(WINDOWS_H + [np.inf]):
+                        r = sub[(sub.window_h == w) if np.isfinite(w)
+                                else ~np.isfinite(sub.window_h)].iloc[0]
+                        x = cl + (wi - 2) * bar_w
+                        c = (shades + [ANY_SHADE[ranker]])[wi]
                         base = 100 * r.base_tons / total
                         repl = 100 * r.replacement_tons / total
-                        ax.bar([x], [base], width=bar_w, color=shades[wi],
-                               edgecolor=shades[wi], linewidth=0.4, zorder=3)
+                        ax.bar([x], [base], width=bar_w, color=c,
+                               edgecolor=c, linewidth=0.4, zorder=3)
                         if repl > 0.05:
                             ax.bar([x], [repl], width=bar_w, bottom=base,
-                                   facecolor="white", edgecolor=shades[wi],
+                                   facecolor="white", edgecolor=c,
                                    linewidth=0.9, zorder=3)
                         ax.plot([x, x], [r.pct_remaining_p05, r.pct_remaining_p95],
                                 color="black", lw=0.5, zorder=7)
                         ch = r.pct_remaining - 100
                         txt = "0%" if abs(ch) < 0.5 else f"{ch:+.0f}%".replace("-", "−")
-                        ylab = 2 if anytime.pct_remaining > 20 else anytime.pct_remaining + 2.5
-                        ax.text(x, ylab, txt, rotation=90, ha="center", va="bottom",
+                        inside = base > 22
+                        ax.text(x, 2 if inside else r.pct_remaining_p95 + 2, txt,
+                                rotation=90, ha="center", va="bottom",
                                 fontsize=SMALL, fontweight="bold", zorder=8,
-                                color="white" if wi >= 2 else "black")
+                                color="white" if (wi >= 2 and inside) else "black")
                     ax.text(cl, -4, name, ha="center", va="top", color=col,
                             fontweight="bold", clip_on=False)
                 ax.text(centers[k], 124, f"Worst {k}% of\nflights avoided",
@@ -749,31 +749,26 @@ def replot_s2():
             # first model cluster
             c0 = centers[THRESHOLDS_PCT[0]] - off
             sub = g[(g.ranker == "model") & (g.threshold_pct == THRESHOLDS_PCT[0])]
-            for wi, w in enumerate(WINDOWS_H):
-                x = c0 + (wi - 1.5) * bar_w
-                top = sub[sub.window_h == w].iloc[0].pct_remaining_p95
-                ax.annotate(f"±{w} h", xy=(x, top + 0.8),
-                            xytext=(x + (wi - 1.5) * 0.11, 104 + 5.5 * (wi % 2)),
+            for wi, w in enumerate(WINDOWS_H + [np.inf]):
+                x = c0 + (wi - 2) * bar_w
+                top = sub[(sub.window_h == w) if np.isfinite(w)
+                          else ~np.isfinite(sub.window_h)].iloc[0].pct_remaining_p95
+                lab = f"±{w} h" if np.isfinite(w) else "Any time"
+                ax.annotate(lab, xy=(x, top + 0.8),
+                            xytext=(x + (wi - 2) * 0.12 + (0.12 if not np.isfinite(w) else 0),
+                                    104 + 5.5 * (wi % 2)),
                             ha="center", va="bottom", fontsize=SMALL, color=grey,
                             arrowprops=dict(arrowstyle="-", lw=0.4, color=grey,
                                             shrinkA=0.5, shrinkB=0))
             yarr = 34
-            ax.add_patch(FancyArrowPatch((c0 - 2 * bar_w, yarr), (c0 + 2 * bar_w, yarr),
+            ax.add_patch(FancyArrowPatch((c0 - 2.5 * bar_w, yarr), (c0 + 2.5 * bar_w, yarr),
                                          arrowstyle="<|-|>", mutation_scale=7,
                                          lw=1.0, color="black", zorder=9))
             ax.text(c0, yarr + 2.5, "Travel time\nflexibility", ha="center",
                     va="bottom", fontsize=SMALL, zorder=9)
-            # what the black dash and the open tops are, once per panel
-            ch = centers[THRESHOLDS_PCT[0]] + off
-            dash = g[(g.ranker == "oracle") & (g.threshold_pct == THRESHOLDS_PCT[0])
-                     & ~np.isfinite(g.window_h)].iloc[0].pct_remaining
-            ax.annotate("Rebooked at any time\n(average alternative)",
-                        xy=(ch + 1.5 * bar_w, dash), xytext=(ch - 0.02, 104),
-                        ha="left", va="bottom", fontsize=SMALL, color="black",
-                        arrowprops=dict(arrowstyle="-", lw=0.4, color="black",
-                                        shrinkA=0.5, shrinkB=0, relpos=(0.25, 0)))
+            # what the open tops are, once per panel
             k3 = THRESHOLDS_PCT[2]
-            c3 = centers[k3] - off + 1.5 * bar_w
+            c3 = centers[k3] - off + 1 * bar_w
             r3 = g[(g.ranker == "model") & (g.threshold_pct == k3) & (g.window_h == 16)].iloc[0]
             top3 = 100 * (r3.base_tons + r3.replacement_tons / 2) / total
             ax.annotate("Replacement flights\n(open tops)", xy=(c3 + 0.5 * bar_w, top3),
