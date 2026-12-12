@@ -664,5 +664,131 @@ def replot():
     contour_figure(surfaces)
 
 
+def company_sizes() -> dict:
+    """Flights matched to the 2021 corpus per company (as in main())."""
+    db = pd.read_parquet(PRED_CACHE, columns=["flight_id", "first_waypoint_time",
+                                              "contrail_CO2_km"])
+    return {c.name: len(c.loader()[["flight_id"]].merge(db, on="flight_id")
+                        .dropna(subset=["first_waypoint_time", "contrail_CO2_km"]))
+            for c in CUSTOMERS}
+
+
+def replot_s2():
+    """--replot-s2: Supplementary Fig. 2 from the saved summary CSV, drawn
+    at its SI print width in house style (companies stacked vertically,
+    direct labels as in the hand-edited original-submission figure)."""
+    from si_style import HINDSIGHT, ORIGINAL, SMALL, WIDTH, save, sjd, style
+    from matplotlib.patches import FancyArrowPatch
+    grid = pd.read_csv(OUT / f"figS2_avoidance_summary{SUFFIX}.csv")
+    sizes = company_sizes()
+    bar_w, off = 0.13, 0.36
+    centers = {k: 1.35 + i * 1.45 for i, k in enumerate(THRESHOLDS_PCT)}
+    grey = "#666666"
+    with style():
+        fig, axes = sjd.panels(2, 1, width=WIDTH, aspect=0.5, hgap=0.34,
+                               left=0.55, right=0.05, top=0.62, bottom=0.42)
+        for ax, cust, letter in zip(axes[:, 0], CUSTOMERS, "ab"):
+            g = grid[grid.customer == cust.name]
+            first = g.iloc[0]
+            total = first.total_after * 100 / first.pct_remaining
+            ax.set_xlim(-0.5, centers[THRESHOLDS_PCT[-1]] + 0.75)
+            ax.set_ylim(0, 122)
+            # original
+            ax.bar([0], [100], width=0.42, color=ORIGINAL, zorder=3)
+            ax.text(0, 3, "100%", rotation=90, ha="center", va="bottom",
+                    color="white", fontsize=SMALL, fontweight="bold", zorder=4)
+            ax.text(0, 97, f"n = {sizes[cust.name]:,}", rotation=90, ha="center",
+                    va="top", color="white", fontsize=SMALL, zorder=4)
+            ax.axhline(80, color="#999999", ls=(0, (4, 3)), lw=0.8, zorder=1)
+            ax.text(0.5, 81, "−20%", ha="center", va="bottom",
+                    color=grey, fontsize=SMALL)
+            for k in THRESHOLDS_PCT:
+                for ri, (ranker, shades, name, col) in enumerate(
+                        [("model", MODEL_SHADES, "Model", MODEL_SHADES[2]),
+                         ("oracle", ORACLE_SHADES, "Hindsight", HINDSIGHT)]):
+                    cl = centers[k] + (ri - 0.5) * 2 * off
+                    sub = g[(g.ranker == ranker) & (g.threshold_pct == k)]
+                    anytime = sub[~np.isfinite(sub.window_h)].iloc[0]
+                    ax.plot([cl - 2.15 * bar_w, cl + 2.15 * bar_w],
+                            [anytime.pct_remaining] * 2, color="black", lw=1.6,
+                            zorder=6, solid_capstyle="butt")
+                    for wi, w in enumerate(WINDOWS_H):
+                        r = sub[sub.window_h == w].iloc[0]
+                        x = cl + (wi - 1.5) * bar_w
+                        base = 100 * r.base_tons / total
+                        repl = 100 * r.replacement_tons / total
+                        ax.bar([x], [base], width=bar_w, color=shades[wi],
+                               edgecolor=shades[wi], linewidth=0.4, zorder=3)
+                        if repl > 0.05:
+                            ax.bar([x], [repl], width=bar_w, bottom=base,
+                                   facecolor="white", edgecolor=shades[wi],
+                                   linewidth=0.9, zorder=3)
+                        ax.plot([x, x], [r.pct_remaining_p05, r.pct_remaining_p95],
+                                color="black", lw=0.5, zorder=7)
+                        ch = r.pct_remaining - 100
+                        txt = "0%" if abs(ch) < 0.5 else f"{ch:+.0f}%".replace("-", "−")
+                        ylab = 2 if anytime.pct_remaining > 20 else anytime.pct_remaining + 2.5
+                        ax.text(x, ylab, txt, rotation=90, ha="center", va="bottom",
+                                fontsize=SMALL, fontweight="bold", zorder=8,
+                                color="white" if wi >= 2 else "black")
+                    ax.text(cl, -4, name, ha="center", va="top", color=col,
+                            fontweight="bold", clip_on=False)
+                ax.text(centers[k], 124, f"Worst {k}% of\nflights avoided",
+                        ha="center", va="bottom", color=grey, fontsize=SMALL,
+                        clip_on=False)
+            ax.text(0, -4, "Original", ha="center", va="top", fontweight="bold",
+                    clip_on=False)
+            ax.set_xticks([])
+            ax.set_ylabel("Contrail forcing (%)")
+            ax.set_yticks(range(0, 101, 20))
+            ax.text(-0.5, 124, cust.label, ha="left", va="bottom", fontweight="bold",
+                    fontsize=1.09 * sjd.mpl.rcParams["font.size"] + 1, clip_on=False)
+            sjd.letter(ax, letter, "top left")
+
+            # window labels with leaders, and the travel-time arrow, on the
+            # first model cluster
+            c0 = centers[THRESHOLDS_PCT[0]] - off
+            sub = g[(g.ranker == "model") & (g.threshold_pct == THRESHOLDS_PCT[0])]
+            for wi, w in enumerate(WINDOWS_H):
+                x = c0 + (wi - 1.5) * bar_w
+                top = sub[sub.window_h == w].iloc[0].pct_remaining_p95
+                ax.annotate(f"±{w} h", xy=(x, top + 0.8),
+                            xytext=(x + (wi - 1.5) * 0.11, 104 + 5.5 * (wi % 2)),
+                            ha="center", va="bottom", fontsize=SMALL, color=grey,
+                            arrowprops=dict(arrowstyle="-", lw=0.4, color=grey,
+                                            shrinkA=0.5, shrinkB=0))
+            yarr = 34
+            ax.add_patch(FancyArrowPatch((c0 - 2 * bar_w, yarr), (c0 + 2 * bar_w, yarr),
+                                         arrowstyle="<|-|>", mutation_scale=7,
+                                         lw=1.0, color="black", zorder=9))
+            ax.text(c0, yarr + 2.5, "Travel time\nflexibility", ha="center",
+                    va="bottom", fontsize=SMALL, zorder=9)
+            # what the black dash and the open tops are, once per panel
+            ch = centers[THRESHOLDS_PCT[0]] + off
+            dash = g[(g.ranker == "oracle") & (g.threshold_pct == THRESHOLDS_PCT[0])
+                     & ~np.isfinite(g.window_h)].iloc[0].pct_remaining
+            ax.annotate("Rebooked at any time\n(average alternative)",
+                        xy=(ch + 1.5 * bar_w, dash), xytext=(ch - 0.02, 104),
+                        ha="left", va="bottom", fontsize=SMALL, color="black",
+                        arrowprops=dict(arrowstyle="-", lw=0.4, color="black",
+                                        shrinkA=0.5, shrinkB=0, relpos=(0.25, 0)))
+            k3 = THRESHOLDS_PCT[2]
+            c3 = centers[k3] - off + 1.5 * bar_w
+            r3 = g[(g.ranker == "model") & (g.threshold_pct == k3) & (g.window_h == 16)].iloc[0]
+            top3 = 100 * (r3.base_tons + r3.replacement_tons / 2) / total
+            ax.annotate("Replacement flights\n(open tops)", xy=(c3 + 0.5 * bar_w, top3),
+                        xytext=(c3 + 0.25, 104), ha="left", va="bottom",
+                        fontsize=SMALL, color="black",
+                        arrowprops=dict(arrowstyle="-", lw=0.4, color="black",
+                                        shrinkA=0.5, shrinkB=0, relpos=(0, 0)))
+        save(fig, "figS2_avoidance")
+
+
 if __name__ == "__main__":
-    replot() if "--replot" in sys.argv else main()
+    if "--replot-s2" in sys.argv:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        replot_s2()
+    elif "--replot" in sys.argv:
+        replot()
+    else:
+        main()

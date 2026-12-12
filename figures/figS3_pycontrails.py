@@ -38,11 +38,16 @@ OUT = Path(
 # and engine assignments differ); predictions come from the pooled 2019-25
 # model and labels from the GAIA 2019-25 corpus. Written to Plots/revision.
 REVISION = "--gaia2025" in sys.argv
+CACHE = REPO / "experiments/outputs/figS3_validation_gaia.parquet"
 if REVISION:
-    import joblib
     sys.path.insert(0, str(REPO / "experiments"))
-    from common import CORPUS, MODEL_FEATS, OUT as EXP_OUT, REVISION_PLOTS
+    from common import REVISION_PLOTS
     OUT = REVISION_PLOTS
+if REVISION and CACHE.exists() and "--rebuild" not in sys.argv:
+    df = pd.read_parquet(CACHE)   # python figures/figS3_pycontrails.py --gaia2025 --rebuild
+elif REVISION:
+    import joblib
+    from common import CORPUS, MODEL_FEATS, OUT as EXP_OUT
     v = pd.read_parquet(REPO / "experiments/validation/vpm_results_gaia.parquet")
     df = (v[(v["experiment"] == "actual") & (v["config"] == "gaia") & v["ok"]]
           [["flight_id", "date", "aircraft", "dist_km", "ef_J"]]
@@ -58,6 +63,7 @@ if REVISION:
                   .rename(columns={"contrail_CO2_km": "label_kg_km"}),
                   on="flight_id")
     print(f"{len(df)} validation flights matched to the new labels")
+    df.to_parquet(REPO / "experiments/outputs/figS3_validation_gaia.parquet")
 else:
     df = pd.read_parquet(RES)
 df["py_ef_per_m"] = df["py_ef_J"] / (df["dist_km"] * 1e3)
@@ -66,17 +72,15 @@ nz = df[df["formed"]]
 r_nz = spearmanr(nz["pred_log"], nz["py_ef_per_m"])
 r_label_nz = spearmanr(nz["label_kg_km"], nz["py_ef_per_m"])
 
-fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.2))
-
-# ── (a) correspondence: predicted quintile vs independent outcome ──
-# Literal quintiles of the independent forcing are undefined (78% of
-# flights tie at exactly zero), so the outcome axis uses five ordered
-# groups that respect the tie structure: net-cooling formers, no
-# contrail, and net-warming formers split into terciles.
-ax = axes[0]
+# ── outcome table (a) ──
+# Literal quintiles of the independent forcing are undefined (most flights
+# tie at exactly zero), so the outcome axis uses five ordered groups that
+# respect the tie structure: net-cooling formers, no contrail, and
+# net-warming formers split into terciles.
 df["quintile"] = pd.qcut(df["pred_log"], 5, labels=False)
 warm_vals = df.loc[df["py_ef_J"] > 0, "py_ef_per_m"]
 t1, t2 = warm_vals.quantile([1 / 3, 2 / 3])
+
 
 def outcome(r):
     if r["py_ef_J"] < 0:
@@ -89,84 +93,110 @@ def outcome(r):
         return 3
     return 4
 
+
 df["outcome"] = df.apply(outcome, axis=1)
-ROWS = ["net-cooling\ncontrail", "no persistent\ncontrail",
-        "net-warming:\nlow tercile", "net-warming:\nmid tercile",
-        "net-warming:\ntop tercile"]
+ROWS = ["Net-cooling", "No persistent\ncontrail", "Net-warming,\nlow tercile",
+        "Net-warming,\nmid tercile", "Net-warming,\ntop tercile"]
 counts = np.zeros((5, 5), int)
 for (q, o), n_ in df.groupby(["quintile", "outcome"]).size().items():
     counts[o, q] = n_
 share = counts / counts.sum(axis=0, keepdims=True)   # column-normalized
 
-from matplotlib.colors import LinearSegmentedColormap
-import matplotlib.patches as mpatches
-# formers colored on a crimson ramp; the dominant no-contrail base-rate
-# row in neutral gray so it doesn't shout down the signal
-cmap_f = LinearSegmentedColormap.from_list("share", ["#ffffff", "#9E0142"])
-cmap_n = LinearSegmentedColormap.from_list("none", ["#ffffff", "#8a8a96"])
-for o in range(5):
-    for q in range(5):
-        v = share[o, q]
-        cm = cmap_n if o == 1 else cmap_f
-        vmax = 1.0 if o == 1 else 0.4
-        ax.add_patch(mpatches.Rectangle((q - 0.5, o - 0.5), 1, 1,
-                     facecolor=cm(min(v / vmax, 1.0)), edgecolor="0.85", lw=0.5))
-        if counts[o, q]:
-            ax.text(q, o, f"{100 * v:.0f}%\n({counts[o, q]})",
-                    ha="center", va="center", fontsize=6.8,
-                    color="white" if (v / vmax) > 0.55 else "#202124")
-ax.set_xlim(-0.5, 4.5)
-ax.set_ylim(-0.5, 4.5)
-ax.set_xticks(range(5))
-ax.set_xticklabels(["Q1\n(lowest)", "Q2", "Q3", "Q4", "Q5\n(highest)"], fontsize=8)
-ax.set_yticks(range(5))
-ax.set_yticklabels(ROWS, fontsize=7.5)
-ax.set_xlabel("Quintile of schedule-only predicted forcing")
-ax.set_ylabel("Independent-simulation outcome")
-ax.set_title("(a) Outcome by predicted quintile", fontsize=10)
-ax.tick_params(length=0)
-for sp in ax.spines.values():
-    sp.set_visible(False)
-
-# ── (b) ranking among contrail-forming flights ──
-# Both axes in the paper's native energy units (GJ per km): the
-# prediction inverts from signed-log space and converts to energy with
-# the fixed constant used in label construction (values with small
-# magnitude clamp to the symlog linear region, invisible at this scale).
+# ── forming flights (b), in GJ per km ──
 J_PER_UNIT = 82.5e-15 * 365 * 24 * 3600 * 5.101e14   # label-construction constant
 nz = nz.copy()
 nz["py_gj_km"] = (nz["py_ef_J"] / nz["dist_km"]) / 1e9
-pred_unit = np.where(nz["pred_log"] >= 0,
-                     np.exp(nz["pred_log"]), -np.exp(-nz["pred_log"]))
+pred_unit = np.where(nz["pred_log"] >= 0, np.exp(nz["pred_log"]), -np.exp(-nz["pred_log"]))
 nz["pred_gj_km"] = pred_unit * J_PER_UNIT / 1e9
-ax = axes[1]
-season = pd.to_datetime(nz["date"]).dt.month.map(
-    {1: "Jan", 4: "Apr", 7: "Jul", 10: "Oct"})
-colors = {"Jan": "#3288BD", "Apr": "#66C2A5", "Jul": "#FDAE61", "Oct": "#D53E4F"}
-for s, g in nz.groupby(season):
-    ax.scatter(g["pred_gj_km"], g["py_gj_km"], s=16, alpha=0.8,
-               color=colors.get(s, "#888"), label=s, linewidths=0)
-lim = 1000
-ax.plot([-lim, lim], [-lim, lim], color="k", lw=0.7, ls="--", alpha=0.5)
-ax.annotate("1:1", xy=(120, 45), fontsize=8, alpha=0.6, rotation=45)
-ax.set_xscale("symlog", linthresh=1)
-ax.set_yscale("symlog", linthresh=1)
-ax.set_xlim(-lim, lim)
-ax.set_ylim(-lim, lim)
-ax.axhline(0, color="k", lw=0.5, alpha=0.3)
-ax.axvline(0, color="k", lw=0.5, alpha=0.3)
-ax.set_xlabel("Schedule-only predicted forcing\n(GJ per km)")
-ax.set_ylabel("Independently simulated forcing\n(GJ per km)")
-ax.annotate(
-    f"Spearman ρ = {r_nz.statistic:+.2f} (n = {len(nz)})\n"
-    f"training labels reach ρ = {r_label_nz.statistic:+.2f} (ceiling)",
-    xy=(0.03, 0.97), xycoords="axes fraction", va="top", fontsize=8.5,
-    bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.7", alpha=0.9))
-ax.legend(frameon=False, fontsize=8, loc="lower right")
-ax.spines[["top", "right"]].set_visible(False)
-ax.set_title("(b) Forcing rank among formers", fontsize=10)
 
-fig.tight_layout()
-for ext in ("png", "pdf", "eps"):
-    fig.savefig(OUT / f"figS3_pycontrails.{ext}", dpi=200, bbox_inches="tight")
-print("figS3 rewritten; Q5 top-tercile share:", f"{100*share[4,4]:.0f}%", "| Q1:", f"{100*share[4,0]:.0f}%")
+sys.path.insert(0, str(REPO / "figures"))
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+import matplotlib.patches as mpatches  # noqa: E402
+from si_style import SMALL, WIDTH, save, sjd, style  # noqa: E402
+
+with style():
+    import matplotlib.pyplot as plt
+    W, H = WIDTH, 6.3
+    L, PW = 1.2, 4.75
+    fig = plt.figure(figsize=(W, H))
+    ax_a = fig.add_axes((L / W, (H - 0.3 - 1.85) / H, PW / W, 1.85 / H))
+    ax_b = fig.add_axes((L / W, 0.8 / H, PW / W, 2.6 / H))
+    axes = np.array([[ax_a, ax_b]])
+    ax = axes[0, 0]
+    # formers on a crimson ramp; the dominant no-contrail row in gray
+    cmap_f = LinearSegmentedColormap.from_list("share", ["#ffffff", "#c2185b"])
+    cmap_n = LinearSegmentedColormap.from_list("none", ["#ffffff", "#8a8a96"])
+    for o in range(5):
+        for q in range(5):
+            v = share[o, q]
+            cm, vmax = (cmap_n, 1.0) if o == 1 else (cmap_f, 0.4)
+            f = min(v / vmax, 1.0) * 0.75
+            ax.add_patch(mpatches.Rectangle((q - 0.5, o - 0.5), 1, 1,
+                         facecolor=cm(f), edgecolor="black", lw=0.5))
+            txt = f"{100 * v:.0f}%\n({counts[o, q]})" if counts[o, q] else "none"
+            ax.text(q, o, txt, ha="center", va="center", fontsize=SMALL,
+                    linespacing=1.0, color="#111111")
+    ax.set_xlim(-0.5, 4.5)
+    ax.set_ylim(-0.5, 4.5)
+    ax.set_xticks(range(5))
+    ax.set_xticklabels([f"Q{i}" for i in range(1, 6)])
+    ax.set_yticks(range(5))
+    ax.set_yticklabels(ROWS)
+    ax.tick_params(length=0)
+    ax.set_xlabel("Predicted forcing (quintile)")
+    ax.set_title("Outcome by predicted quintile")
+    ax.annotate("", xy=(0.86, -0.12), xytext=(0.72, -0.12), xycoords="axes fraction",
+                arrowprops=dict(arrowstyle="-|>", lw=1.0, color="black",
+                                mutation_scale=8), annotation_clip=False)
+    ax.text(0.875, -0.12, "Higher", transform=ax.transAxes, ha="left",
+            va="center", fontsize=SMALL)
+    ax.text(-0.03, -0.06, f"n = {len(df)}", transform=ax.transAxes, ha="right",
+            va="top", fontsize=SMALL)
+    # letter outside the matrix, as on Fig. 1c
+    ax.text(-0.05, 1.02, "a", transform=ax.transAxes, ha="right", va="bottom",
+            fontsize=1.27 * sjd.mpl.rcParams["font.size"], fontweight="bold",
+            gid="panel-letter")
+
+    ax = axes[0, 1]
+    season = pd.to_datetime(nz["date"]).dt.month.map({1: "Jan", 4: "Apr", 7: "Jul", 10: "Oct"})
+    colors = {"Jan": "#3288bd", "Apr": "#66c2a5", "Jul": "#fdae61", "Oct": "#d53e4f"}
+    for s_, g in nz.groupby(season):
+        ax.scatter(g["pred_gj_km"], g["py_gj_km"], s=18, color=colors[s_],
+                   edgecolor="black", linewidth=0.3, zorder=3)
+    lim = 1000
+    ax.plot([-lim, lim], [-lim, lim], color="black", lw=0.8, zorder=2)
+    ax.set_xscale("symlog", linthresh=1)
+    ax.set_yscale("symlog", linthresh=1)
+    ax.set_xlim(-lim, lim)
+    ax.set_ylim(-lim, lim)
+    ticks = [-1000, -10, 0, 10, 1000]
+    ax.set_xticks(ticks)
+    ax.set_yticks(ticks)
+    fmt = sjd.mpl.ticker.FuncFormatter(lambda v, _: "0" if v == 0 else
+                                       ("−" if v < 0 else "") + f"10$^{{{int(np.log10(abs(v)))}}}$")
+    ax.xaxis.set_major_formatter(fmt)
+    ax.yaxis.set_major_formatter(fmt)
+    ax.axhline(0, color="#999999", lw=0.5, zorder=1)
+    ax.axvline(0, color="#999999", lw=0.5, zorder=1)
+    fig.canvas.draw()
+    p0, p1 = ax.transData.transform([(1, 1), (1000, 1000)])
+    ang = np.degrees(np.arctan2(p1[1] - p0[1], p1[0] - p0[0]))
+    ax.text(150, 90, "1:1", rotation=ang, ha="center", va="top", fontsize=SMALL)
+    ax.set_xlabel("Predicted forcing (GJ per km)")
+    ax.set_ylabel("Re-simulated forcing (GJ per km)")
+    ax.set_title("Forcing among contrail formers")
+    for i, m in enumerate(["Jan", "Apr", "Jul", "Oct"]):
+        ax.text(0.47, 0.30 - 0.065 * i, m, transform=ax.transAxes, ha="center",
+                va="top", color=colors[m], fontweight="bold", fontsize=SMALL + 0.5)
+    for x, y, t in [(0.04, 0.70, "Cooling predicted,\nwarming re-simulated"),
+                    (0.04, 0.25, "Cooling predicted,\ncooling re-simulated"),
+                    (0.96, 0.75, "Warming predicted,\nwarming re-simulated"),
+                    (0.96, 0.25, "Warming predicted,\ncooling re-simulated")]:
+        ax.text(x, y, t, transform=ax.transAxes, rotation=90, ha="center",
+                va="center", fontsize=SMALL, color="#666666", linespacing=1.0)
+    ax.text(0.5, -0.17, f"Spearman ρ = {r_nz.statistic:+.2f} (n = {len(nz)}); "
+            f"training labels reach ρ = {r_label_nz.statistic:+.2f}",
+            transform=ax.transAxes, ha="center", va="top", fontsize=SMALL)
+    sjd.letter(ax, "b", "top left")
+    save(fig, "figS3_pycontrails", out=OUT)
+print("Q5 top-tercile share:", f"{100*share[4,4]:.0f}%", "| Q1:", f"{100*share[4,0]:.0f}%")

@@ -64,46 +64,55 @@ def ratios(s, ref, labels, cfg, rng, nboot=2000):
 
 
 def main() -> None:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from si_style import SMALL, WIDTH, save, sjd, style
     r = pd.read_parquet(RES)
     s = r[r["experiment"] == "swap"]
     rng = np.random.default_rng(0)
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.7))
     table = []
-    for ax, (letter, title, ref, keep, labels) in zip(axes, PANELS):
-        sub = s[keep(s["dist_km"]) & s["label"].isin(labels)]
-        y = np.arange(len(labels))[::-1]
-        for k, (cfg, name, col) in enumerate(CONFIGS):
-            rows = ratios(sub, ref, labels, cfg, rng)
-            table += [dict(row, panel=letter) for row in rows]
-            off = 0.14 if k == 0 else -0.14
-            for yi, row in zip(y, rows):
-                ax.hlines(yi + off, row["lo"], row["hi"], color=col, lw=1.6)
-                ax.scatter(row["ratio"], yi + off, s=26, color=col, zorder=3,
-                           edgecolor="white", linewidth=1,
-                           label=name if yi == y[0] else None)
-        ax.set_yticks(y)
-        ax.set_yticklabels(labels)
-        for t in ax.get_yticklabels():
-            if any(e in t.get_text() for e in LEAN):
-                t.set_fontweight("bold")
-        ax.axvline(1, color="#999999", lw=0.8)
-        ax.set_xlim(0, 2.6)
-        ax.set_xlabel(f"Contrail energy forcing relative to {ref.split(' (')[0]}")
-        ax.set_title(f"{title}, n = {sub['flight_id'].nunique()}",
-                     fontsize=9, loc="left")
-        ax.grid(axis="x", color="#dddddd", lw=0.6)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.text(-0.02, 1.06, letter, transform=ax.transAxes, fontsize=11,
-                fontweight="bold", ha="right")
-    h, l = axes[0].get_legend_handles_labels()
-    fig.legend(h, l, frameon=False, fontsize=8, ncol=2, loc="upper center",
-               bbox_to_anchor=(0.5, 1.04))
-    fig.tight_layout(w_pad=2.5)
-    OUT.mkdir(exist_ok=True)
-    for ext in ("png", "pdf", "eps"):
-        fig.savefig(OUT / f"figS4_vpm_aircraft.{ext}", dpi=200,
-                    bbox_inches="tight")
+    with style():
+        W, L, PW, row = WIDTH, 1.75, 4.6, 0.32
+        hs = [row * len(p[4]) for p in PANELS]
+        top, gap, bottom = 0.3, 0.95, 0.55
+        H = top + sum(hs) + gap + bottom
+        fig = plt.figure(figsize=(W, H))
+        axes = [fig.add_axes((L / W, (H - top - hs[0]) / H, PW / W, hs[0] / H)),
+                fig.add_axes((L / W, bottom / H, PW / W, hs[1] / H))]
+        for ax, (letter, title, ref, keep, labels) in zip(axes, PANELS):
+            sjd.plain_ticks(ax)
+            sub = s[keep(s["dist_km"]) & s["label"].isin(labels)]
+            y = np.arange(len(labels))[::-1]
+            res = {}
+            for k, (cfg, name, col) in enumerate(CONFIGS):
+                rows = ratios(sub, ref, labels, cfg, rng)
+                table += [dict(row, panel=letter) for row in rows]
+                res[cfg] = rows
+                off = 0.19 if k == 0 else -0.19
+                for yi, row in zip(y, rows):
+                    ax.hlines(yi + off, row["lo"], row["hi"], color=col, lw=1.4, zorder=2)
+                    ax.scatter(row["ratio"], yi + off, s=22, color=col, zorder=3,
+                               edgecolor="black", linewidth=0.3)
+            ax.set_yticks(y)
+            ax.set_yticklabels(labels)
+            ax.tick_params(axis="y", length=0)
+            for t in ax.get_yticklabels():
+                if any(e in t.get_text() for e in LEAN):
+                    t.set_fontweight("bold")
+            ax.axvline(1, color="#999999", lw=0.6, zorder=1)
+            ax.set_xlim(0, 2.6)
+            ax.set_ylim(-0.6, len(labels) - 0.4)
+            ax.set_xlabel(f"Contrail energy forcing relative to {ref.split(' (')[0]}")
+            ax.set_title(f"{title}, n = {sub['flight_id'].nunique()}")
+            sjd.letter(ax, letter, "top right")
+            # direct labels on the last lean-burn row
+            yi = y[-1]
+            b_, v_ = res["base"][-1], res["vpm"][-1]
+            ax.text(b_["hi"] + 0.06, yi + 0.19, "Without vPM activation (as in labels)",
+                    color=CONFIGS[0][2], va="center", fontsize=SMALL, fontweight="bold")
+            ax.text(v_["hi"] + 0.06, yi - 0.19, "With vPM activation",
+                    color=CONFIGS[1][2], va="center", fontsize=SMALL, fontweight="bold")
+        save(fig, "figS4_vpm_aircraft")
     pd.DataFrame(table).to_csv(OUT / "figS4_vpm_aircraft.csv", index=False)
     print(pd.DataFrame(table).round(2).to_string(index=False))
 

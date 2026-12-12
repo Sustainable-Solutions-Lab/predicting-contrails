@@ -148,29 +148,35 @@ def plot(res: pd.DataFrame) -> None:
 
 def plot_si(res: pd.DataFrame) -> None:
     """Supplementary Fig. 1 for the revision: the retrained model alone,
-    95% bootstrap intervals, panels a and b. Plots/revision/figS1_aircraft_types."""
-    from common import REVISION_PLOTS
-    REVISION_PLOTS.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.9))
-    for ax, letter, (title, r) in zip(axes, "ab",
-                                      res.groupby("panel", sort=False)):
-        r = r.sort_values("mean")
-        y = np.arange(len(r))
-        ax.hlines(y, r["lo"], r["hi"], color="#3288BD", lw=1.6)
-        ax.scatter(r["mean"], y, s=26, color="#3288BD", zorder=3,
-                   edgecolor="white", lw=1)
-        ax.set_yticks(y)
-        ax.set_yticklabels(r["name"])
-        ax.set_xlim(0, None)
-        ax.set_xlabel("Expected contrail energy forcing (GJ per km)")
-        ax.set_title(f"({letter}) {title}", fontsize=9, loc="left")
-        ax.grid(axis="x", color="#dddddd", lw=0.6)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout(w_pad=2.5)
-    for ext in ("png", "pdf", "eps"):
-        fig.savefig(REVISION_PLOTS / f"figS1_aircraft_types.{ext}",
-                    dpi=200, bbox_inches="tight")
+    with 95% bootstrap intervals (narrower than the markers). Drawn at its
+    SI print width in house style; Plots/Revision (GAIA)/figS1_aircraft_types."""
+    from si_style import WIDTH, save, sjd, style
+    colors = {"Widebody": "#d53e4f", "Narrowbody": "#2a6f97"}
+    titles = {"Widebody": "Widebody types,\nlong-haul (>5,000 km)",
+              "Narrowbody": "Narrowbody types,\nmedium-haul (500–3,000 km)"}
+    with style():
+        fig, axes = sjd.panels(1, 2, width=WIDTH, aspect=1.3, wgap=0.6,
+                               left=1.0, right=0.3, top=0.55, bottom=0.6)
+        for ax, letter, (panel, r) in zip(axes[0], "ab",
+                                          res.groupby("panel", sort=False)):
+            kind = panel.split()[0]
+            r = r.sort_values("mean")
+            y = np.arange(len(r))
+            ax.hlines(y, r["lo"], r["hi"], color="black", lw=0.8, zorder=2)
+            ax.scatter(r["mean"], y, s=30, color=colors[kind], zorder=3,
+                       edgecolor="black", linewidth=0.4)
+            ax.set_yticks(y)
+            ax.set_yticklabels(r["name"])
+            ax.set_ylim(-0.7, len(r) - 0.3)
+            hi = 55 if kind == "Widebody" else 7
+            ax.set_xlim(0, hi)
+            ax.set_xticks(np.arange(0, hi + 0.1, 10 if kind == "Widebody" else 1))
+            ax.set_xlabel("Expected contrail forcing\n(GJ per km)")
+            if letter == "a":
+                ax.set_ylabel("Aircraft type")
+            ax.set_title(titles[kind])
+            sjd.letter(ax, letter, "top left")
+        save(fig, "figS1_aircraft_types")
 
 
 def add_base_r2() -> None:
@@ -192,7 +198,10 @@ def main() -> None:
         add_base_r2()
         return
     if "--plot-si" in sys.argv:
-        plot_si(pd.read_csv(DROPBOX_PLOTS / "figS1_aircraft_types_gaia2025.csv"))
+        csv = DROPBOX_PLOTS / "figS1_aircraft_types_gaia2025.csv"
+        if not csv.exists():  # moved with the original-submission plots
+            csv = DROPBOX_PLOTS / "Original Submission" / csv.name
+        plot_si(pd.read_csv(csv))
         return
     b = joblib.load(OUT / "gaia2025_pooled.joblib")
     te, counts = held_out(b["categories"])

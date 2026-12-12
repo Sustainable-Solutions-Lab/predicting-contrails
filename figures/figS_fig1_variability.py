@@ -86,82 +86,112 @@ def matrix_sd(df: pd.DataFrame) -> pd.DataFrame:
     return t
 
 
+CACHE = HERE.parent / "experiments/outputs/figS_fig1_variability_map.npz"
+
+
+def lon_label(v, _=None):
+    v = int(round(v))
+    return "0" if v == 0 else f"{abs(v)}°{'E' if v > 0 else 'W'}"
+
+
+def lat_label(v, _=None):
+    v = int(round(v))
+    return "Eq" if v == 0 else f"{abs(v)}°{'N' if v > 0 else 'S'}"
+
+
 def main():
     t0 = time.time()
-    df_all = load_gaia2025(None)
-    print(f"loaded {len(df_all):,} flights ({time.time() - t0:.0f}s)", flush=True)
-    sample = df_all.sample(SAMPLE_FLIGHTS, random_state=42).reset_index(drop=True)
-    mean, sd, lon_e, lat_e = map_sd(sample)
-    print(f"map done ({time.time() - t0:.0f}s)", flush=True)
-    tab = matrix_sd(df_all)
-    tab.to_csv(OUT / "figS_fig1_variability_matrix.csv", index=False)
+    if CACHE.exists() and "--rebuild" not in sys.argv:
+        z = np.load(CACHE)
+        sd, lon_e, lat_e = z["sd"], z["lon_e"], z["lat_e"]
+        tab = pd.read_csv(OUT / "figS_fig1_variability_matrix.csv")
+    else:
+        df_all = load_gaia2025(None)
+        print(f"loaded {len(df_all):,} flights ({time.time() - t0:.0f}s)", flush=True)
+        sample = df_all.sample(SAMPLE_FLIGHTS, random_state=42).reset_index(drop=True)
+        mean, sd, lon_e, lat_e = map_sd(sample)
+        np.savez_compressed(CACHE, sd=sd, mean=mean, lon_e=lon_e, lat_e=lat_e)
+        print(f"map done ({time.time() - t0:.0f}s)", flush=True)
+        tab = matrix_sd(df_all)
+        tab.to_csv(OUT / "figS_fig1_variability_matrix.csv", index=False)
     sd_mat = (tab.set_index(["origin_region", "dest_region"])["std"].unstack()
               .reindex(index=ROW_ORDER, columns=COL_ORDER))
     n_mat = (tab.set_index(["origin_region", "dest_region"])["count"].unstack()
              .reindex(index=ROW_ORDER, columns=COL_ORDER))
     sd_mat = sd_mat.where(n_mat >= MIN_FLIGHTS)
-    print(f"matrix done ({time.time() - t0:.0f}s)", flush=True)
 
-    with sjd.style():
-        W = sjd.DOUBLE_COLUMN
-        map_w, map_h = 5.6, 5.6 * 140 / 360
-        mat = 2.6
-        H = 0.3 + map_h + 0.65 + mat + 1.25
+    from matplotlib.patches import Rectangle
+    from si_style import SMALL, WIDTH, save, style
+    with style():
+        W = WIDTH
+        map_w = 4.5
+        map_h = map_w * 140 / 360
+        mat = 3.3
+        top, gap, bottom = 0.3, 0.75, 1.25
+        H = top + map_h + gap + mat + bottom
         fig = plt.figure(figsize=(W, H))
-        ax_map = fig.add_axes((0.55 / W, (H - 0.3 - map_h) / H, map_w / W, map_h / H))
-        ax_mat = fig.add_axes((1.45 / W, 1.25 / H, mat / W, mat / H))
-        for ax in (ax_map, ax_mat):
-            sjd.plain_ticks(ax)
-
+        ax_map = fig.add_axes((0.45 / W, (H - top - map_h) / H, map_w / W, map_h / H))
+        ax_mat = fig.add_axes((1.35 / W, bottom / H, mat / W, mat / H))
         norm = colors.Normalize(vmin=0, vmax=VMAX_SD, clip=True)
+
         im = ax_map.imshow(np.ma.masked_invalid(sd.T),
                            extent=[lon_e[0], lon_e[-1], lat_e[0], lat_e[-1]],
                            origin="lower", cmap=CMAP, norm=norm,
                            interpolation="bicubic", aspect="auto", zorder=1)
         if COASTLINE_PATH.exists():
             gpd.read_file(COASTLINE_PATH).boundary.plot(ax=ax_map, color="#222222",
-                                                        lw=0.25, zorder=10)
+                                                        lw=0.3, zorder=10)
         ax_map.set_xlim(-180, 180)
         ax_map.set_ylim(-60, 80)
         ax_map.set_xticks([-180, -120, -60, 0, 60, 120, 180])
         ax_map.set_yticks([-60, -30, 0, 30, 60])
-        ax_map.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}°"))
-        ax_map.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0f}°"))
-        ax_map.set_xlabel("Longitude")
-        ax_map.set_ylabel("Latitude")
+        ax_map.xaxis.set_major_formatter(plt.FuncFormatter(lon_label))
+        ax_map.yaxis.set_major_formatter(plt.FuncFormatter(lat_label))
         ax_map.set_title("Spread of forcing among flights crossing each cell")
         sjd.letter(ax_map, "a", "bottom left")
+        sjd.colorbar(fig, im, ax_map, "Standard deviation\n(GJ/passenger-km)",
+                     orientation="vertical", length=0.85, extend="max")
 
         vals = sd_mat.to_numpy(float)
         n = len(ROW_ORDER)
-        ax_mat.pcolormesh(np.ma.masked_invalid(vals[::-1]), cmap=CMAP, norm=norm,
-                          edgecolors="white", linewidth=1.0)
+        mesh = ax_mat.pcolormesh(np.ma.masked_invalid(vals[::-1]), cmap=CMAP, norm=norm,
+                                 edgecolors="black", linewidth=0.4)
         for r in range(n):
             for c in range(n):
                 v = vals[r, c]
                 if np.isnan(v):
                     continue
                 ax_mat.text(c + 0.5, (n - 1 - r) + 0.5, f"{v:.2f}", ha="center",
-                            va="center", fontsize=5.5,
+                            va="center", fontsize=SMALL, fontweight="bold",
                             color="white" if v / VMAX_SD > 0.75 else "#111111")
+        # empty cells keep a black outline, as on Fig. 1c
+        for r in range(n):
+            for c in range(n):
+                ax_mat.add_patch(Rectangle((c, n - 1 - r), 1, 1, fill=False,
+                                           edgecolor="black", lw=0.4, zorder=4))
+        for r, origin in enumerate(ROW_ORDER):
+            c = COL_ORDER.index(origin)
+            ax_mat.add_patch(Rectangle((c, n - 1 - r), 1, 1, fill=False,
+                                       edgecolor="black", lw=1.8, zorder=5))
         ax_mat.set_xticks(np.arange(n) + 0.5)
-        ax_mat.set_xticklabels(COL_ORDER, rotation=45, ha="right")
+        ax_mat.set_xticklabels(COL_ORDER, rotation=45, ha="right",
+                               rotation_mode="anchor")
         ax_mat.set_yticks(np.arange(n) + 0.5)
         ax_mat.set_yticklabels(ROW_ORDER[::-1])
         ax_mat.tick_params(length=0)
         ax_mat.set_xlabel("Destination region")
         ax_mat.set_ylabel("Origin region")
+        ax_mat.set_xlim(0, n)
+        ax_mat.set_ylim(0, n)
+        for sp in ax_mat.spines.values():
+            sp.set_visible(False)
         ax_mat.set_title("Spread of forcing by region pair")
-        # an empty strip along the top and left keeps the letter off the cells
-        ax_mat.set_xlim(-0.8, n)
-        ax_mat.set_ylim(0, n + 0.8)
-        sjd.letter(ax_mat, "b", "top left")
-        sjd.colorbar(fig, im, ax_mat, "Standard deviation of contrail forcing (GJ/passenger-km)",
+        ax_mat.text(-0.02, 1.01, "b", transform=ax_mat.transAxes, ha="right",
+                    va="bottom", fontsize=1.27 * sjd.mpl.rcParams["font.size"],
+                    fontweight="bold", gid="panel-letter")
+        sjd.colorbar(fig, mesh, ax_mat, "Standard deviation\n(GJ/passenger-km)",
                      orientation="vertical", length=0.6, extend="max")
-        for msg in sjd.check(fig):
-            print("check:", msg)
-        fig.savefig(OUT / "figS_fig1_variability.png", dpi=250)
-        fig.savefig(OUT / "figS_fig1_variability.pdf")
+        save(fig, "figS_fig1_variability", out=OUT)
     print(f"wrote figS_fig1_variability ({time.time() - t0:.0f}s)")
 
 
