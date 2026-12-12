@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supplementary Figure S3 — independent cross-model validation.
+"""Supplementary Fig. 1 — independent cross-model validation.
 
 Two claims, two panels. (a) Discrimination: the share of flights that
 form a persistent contrail in the independent simulation, by quintile

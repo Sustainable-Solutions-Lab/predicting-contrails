@@ -85,9 +85,9 @@ predicting-contrails/
 │   ├── fig2_concentration.py          concentration of forcing across flights (Fig. 2)
 │   ├── demand_shift.py                builds the 2021 predictions cache used by Fig. 4
 │   │                                  (and a diagnostic of same-route alternatives)
-│   ├── fig4_customer.py               avoidance surfaces (Fig. 4) and bars (Supplementary Fig. 2)
-│   ├── figS1_aircraft_types.py        aircraft-type counterfactual (Supplementary Fig. 1)
-│   └── figS3_pycontrails.py           independent validation (Supplementary Fig. 3)
+│   ├── fig4_customer.py               avoidance surfaces (Fig. 4) and bars (Supplementary Fig. 6)
+│   ├── figS1_aircraft_types.py        aircraft-type counterfactual (Supplementary Fig. 4)
+│   └── figS3_pycontrails.py           independent validation (Supplementary Fig. 1)
 ├── webtool/                    feature computation and scoring for arbitrary flights,
 │                               and the asset export used by the web tool
 └── docs/data_dictionary.md     column names, paper terms, definitions, units
@@ -121,14 +121,16 @@ python booking_eval.py --setting ood           # climatologies and booking-set e
 python validation/insolation_waypoints.py      # 30 vs 300 waypoints for the insolation feature
 python validation/schedule_vs_actual.py        # scheduled vs operated departure hour
 cd ../figures
+# Script names (figS1_, figS3_, ...) keep the first submission's numbering; the
+# comments give the Supplementary Fig. numbers of the revision.
 python fig1_map.py --gaia2025; python fig1c_matrix.py --gaia2025
 python fig2_concentration.py --gaia2025
 python ../experiments/final_model.py --gaia2025        # Fig. 3 (with the climatology curve)
-python fig4_customer.py --gaia2025 --loyo2021          # Fig. 4 and Supplementary Fig. 2, with bootstrap
+python fig4_customer.py --gaia2025 --loyo2021          # Fig. 4 and Supplementary Fig. 6, with bootstrap
 python figS1_aircraft_types.py --gaia2025
 python figS3_pycontrails.py --gaia2025
-python figS_fig1_variability.py --gaia2025             # Supplementary Fig. 5
-python figS6_booking_sets.py                           # Supplementary Fig. 6
+python figS_fig1_variability.py --gaia2025             # Supplementary Fig. 7
+python figS6_booking_sets.py                           # Supplementary Fig. 5
 ```
 
 Headline numbers of the revision: the predicted worst 10% of flights carry

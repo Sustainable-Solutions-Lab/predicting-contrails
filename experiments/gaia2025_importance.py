@@ -3,7 +3,7 @@
 
 1. Grouped permutation importance (sin/cos pairs shuffled jointly, as in
    Fig. 3c) on a held-out sample.
-2. Aircraft-type counterfactual swap (as Supplementary Fig. 1): a fixed
+2. Aircraft-type counterfactual swap (as Supplementary Fig. 4): a fixed
    sample of held-out schedules is re-predicted as each type, and
    predictions are converted to expected GJ per km through a percentile
    calibration built on the same held-out years. Compared side by side
@@ -147,7 +147,7 @@ def plot(res: pd.DataFrame) -> None:
 
 
 def plot_si(res: pd.DataFrame) -> None:
-    """Supplementary Fig. 1 for the revision: the retrained model alone,
+    """Supplementary Fig. 4 for the revision: the retrained model alone,
     with 95% bootstrap intervals (narrower than the markers). Drawn at its
     SI print width in house style; Plots/Revision (GAIA)/figS1_aircraft_types."""
     from si_style import WIDTH, save, sjd, style

@@ -674,7 +674,7 @@ def company_sizes() -> dict:
 
 
 def replot_s2():
-    """--replot-s2: Supplementary Fig. 2 from the saved summary CSV, drawn
+    """--replot-s2: Supplementary Fig. 6 from the saved summary CSV, drawn
     at its SI print width in house style (companies stacked vertically,
     direct labels as in the hand-edited original-submission figure)."""
     from si_style import HINDSIGHT, ORIGINAL, SMALL, WIDTH, save, sjd, style

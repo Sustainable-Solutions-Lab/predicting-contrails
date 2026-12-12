@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supplementary Figure S4: the aircraft-type contrast depends on
+"""Supplementary Fig. 2: the aircraft-type contrast depends on
 volatile-particle (vPM) activation.
 
 Each synthetic trajectory from the pycontrails cross-check is flown by a
@@ -10,7 +10,7 @@ aircraft on the same trajectories (737-800 for narrowbodies on routes
 < 4000 km; 777-300ER for widebodies on routes > 3000 km); bars are 90%
 bootstrap intervals over trajectories. Without vPM, the lean-burn engines
 (LEAP, GEnx) produce a few percent of the reference forcing, the
-order-of-magnitude contrast our training labels and Supplementary Fig. 1
+order-of-magnitude contrast our training labels and Supplementary Fig. 4
 inherit. With vPM, the contrast mostly disappears.
 """
 from pathlib import Path

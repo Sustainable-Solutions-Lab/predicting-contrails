@@ -30,7 +30,7 @@ SMALL = 8.0          # pt, the floor for any annotation or direct label
 
 # entity colours shared with the main-text figures (Fig. 3, Fig. 4)
 MODEL, HINDSIGHT = "#d1495b", "#1f4e79"
-ORIGINAL = "#2b2b2b"   # the "Original" bar in Supplementary Fig. 2 (black, as hand-edited)
+ORIGINAL = "#2b2b2b"   # the "Original" bar in Supplementary Fig. 6 (black, as hand-edited)
 
 
 def style():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supplementary Figure S1 — aircraft-type effects in the scheduling model.
+"""Supplementary Fig. 4 — aircraft-type effects in the scheduling model.
 
 Counterfactual swap: a fixed sample of real flight schedules is
 re-predicted as if each were flown by a given aircraft type, holding

@@ -126,7 +126,7 @@ def main():
         W = WIDTH
         map_w = 4.5
         map_h = map_w * 140 / 360
-        mat = 3.3
+        mat = 3.0
         top, gap, bottom = 0.3, 0.75, 1.25
         H = top + map_h + gap + mat + bottom
         fig = plt.figure(figsize=(W, H))
